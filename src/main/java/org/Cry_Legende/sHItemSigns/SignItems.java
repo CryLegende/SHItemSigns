@@ -6,7 +6,6 @@ import org.bukkit.Effect;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
-import org.bukkit.SoundCategory;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.Sign;
@@ -236,7 +235,7 @@ final class SignItems {
         if (player.getGameMode() != GameMode.CREATIVE) {
             honeycomb.subtract();
         }
-        block.getWorld().playSound(center(block), "minecraft:item.honeycomb.wax_on", SoundCategory.BLOCKS, 1f, 1f);
+        plugin.settings().waxSound.play(block.getWorld(), center(block));
         block.getWorld().playEffect(block.getLocation(), Effect.COPPER_WAX_ON, 0);
     }
 
@@ -250,7 +249,7 @@ final class SignItems {
         if (player.getGameMode() != GameMode.CREATIVE) {
             player.damageItemStack(EquipmentSlot.HAND, 1);
         }
-        block.getWorld().playSound(center(block), "minecraft:item.axe.wax_off", SoundCategory.BLOCKS, 1f, 1f);
+        plugin.settings().unwaxSound.play(block.getWorld(), center(block));
         block.getWorld().playEffect(block.getLocation(), Effect.COPPER_WAX_OFF, 0);
     }
 

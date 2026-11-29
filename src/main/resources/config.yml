@@ -48,13 +48,26 @@ distance-affichage: 32
 # à portée reçoit l'objet entier : au-delà, la pose est refusée. 0 = pas de limite.
 taille-max-objet: 16
 
-# Sons joués au panneau (son : clé Minecraft, vide = aucun son ; hauteur : 0.5 à 2).
+# Sons joués au panneau, entendus de tous ceux qui sont autour : ce sont des bruits de bloc, comme poser ou casser
+# (son : clé Minecraft, vide ou none = aucun son ; hauteur : 0.5 à 2).
 sons:
+  # Un objet vient d'être posé sur le panneau
   poser:
     son: minecraft:block.wood.place
     volume: 1.0
     hauteur: 0.6
+  # Un objet vient d'être repris du panneau
   reprendre:
     son: minecraft:block.wood.break
     volume: 1.0
     hauteur: 0.6
+  # Le panneau vient d'être ciré avec un rayon de miel
+  cirer:
+    son: minecraft:item.honeycomb.wax_on
+    volume: 1.0
+    hauteur: 1.0
+  # La cire du panneau vient d'être retirée à la hache
+  decirer:
+    son: minecraft:item.axe.wax_off
+    volume: 1.0
+    hauteur: 1.0
