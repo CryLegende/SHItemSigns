@@ -1,6 +1,8 @@
 package org.Cry_Legende.sHItemSigns;
 
 import com.destroystokyo.paper.event.block.BlockDestroyEvent;
+import io.papermc.paper.event.packet.PlayerChunkLoadEvent;
+import io.papermc.paper.event.packet.PlayerChunkUnloadEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
@@ -23,28 +25,34 @@ import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.world.ChunkLoadEvent;
+import org.bukkit.event.world.ChunkUnloadEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
-import org.bukkit.event.world.EntitiesUnloadEvent;
 import org.bukkit.event.world.StructureGrowEvent;
+import org.bukkit.event.world.WorldUnloadEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.List;
 
 /**
- * Clics sur les panneaux, disparition des panneaux et reprise des objets d'InteractiveSigns au chargement des chunks.
- * Chaque événement sort à la première ligne s'il ne concerne pas un panneau (simple test de type de bloc).
+ * Clics sur les panneaux, disparition des panneaux, objets envoyés et retirés avec les chunks des joueurs, et reprise
+ * des anciens objets (vraies entités) au chargement des chunks. Chaque événement de bloc sort à la première ligne s'il
+ * ne concerne pas un panneau (simple test de type de bloc).
  */
 final class SignListener implements Listener {
 
     private final SHItemSigns plugin;
     private final SignItems items;
+    private final Displays displays;
 
-    SignListener(SHItemSigns plugin, SignItems items) {
+    SignListener(SHItemSigns plugin, SignItems items, Displays displays) {
         this.plugin = plugin;
         this.items = items;
+        this.displays = displays;
     }
 
     // ------------------------------------------------------------------ clics
@@ -91,7 +99,7 @@ final class SignListener implements Listener {
         }
         // Le panneau mural a l'arrière contre le mur : on ne pose que devant
         Side side = Layout.shape(block.getType()) == Layout.Shape.WALL ? Side.FRONT : sign.getInteractableSideFor(player);
-        if (items.on(block, side) != null) {
+        if (items.occupied(block, side)) {
             // Face occupée : pas d'éditeur ni de bloc posé contre elle ; un rayon de miel cire le panneau
             event.setCancelled(true);
             if (hand.getType() == Material.HONEYCOMB && player.hasPermission(SignItems.USE)) {
@@ -115,10 +123,7 @@ final class SignListener implements Listener {
             plugin.messages().send(player, "trop-lourd", "max", String.valueOf(plugin.settings().maxItemKib));
             return;
         }
-        // L'entité d'abord : si le monde la refuse, l'objet reste dans la main
-        if (items.place(block, side, hand.asOne()) == null) {
-            return;
-        }
+        items.place(block, side, hand.asOne());
         hand.subtract();
         plugin.settings().placeSound.play(block.getWorld(), block.getLocation().add(0.5, 0.5, 0.5));
     }
@@ -128,15 +133,13 @@ final class SignListener implements Listener {
         if (!(block.getState(false) instanceof Sign sign)) {
             return;
         }
-        ItemDisplay target;
+        Side target;
         if (Layout.shape(block.getType()) == Layout.Shape.WALL) {
             // L'arrière d'un panneau mural est inaccessible : il se reprend depuis l'avant, une fois l'avant vide
-            target = items.on(block, Side.FRONT);
-            if (target == null) {
-                target = items.on(block, Side.BACK);
-            }
+            target = items.occupied(block, Side.FRONT) ? Side.FRONT : items.occupied(block, Side.BACK) ? Side.BACK : null;
         } else {
-            target = items.on(block, sign.getInteractableSideFor(player));
+            Side side = sign.getInteractableSideFor(player);
+            target = items.occupied(block, side) ? side : null;
         }
         // Pas d'objet, panneau ciré ou pas la permission : le clic gauche casse le panneau comme d'habitude
         if (target == null || sign.isWaxed() || !player.hasPermission(SignItems.USE)) {
@@ -147,8 +150,9 @@ final class SignListener implements Listener {
             plugin.messages().send(player, "protege");
             return;
         }
-        items.give(player, target);
-        plugin.settings().takeSound.play(block.getWorld(), block.getLocation().add(0.5, 0.5, 0.5));
+        if (items.give(player, block, target)) {
+            plugin.settings().takeSound.play(block.getWorld(), block.getLocation().add(0.5, 0.5, 0.5));
+        }
     }
 
     private static boolean hasText(SignSide side) {
@@ -222,35 +226,54 @@ final class SignListener implements Listener {
         }
     }
 
-    // ------------------------------------------------------------------ chargement des chunks
-
-    /**
-     * Reprend les objets d'InteractiveSigns, supprime ceux dont le panneau n'existe plus et règle l'affichage des
-     * autres (distance changée).
-     */
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onEntitiesLoad(EntitiesLoadEvent event) {
-        int adopted = 0;
-        for (Entity entity : event.getEntities()) {
-            if (entity instanceof ItemDisplay display) {
-                boolean legacy = SignItems.isLegacy(display);
-                if (items.sideOf(display) != null && items.keepOrRemove(display) && legacy) {
-                    adopted++;
-                }
-            }
+    /** Un panneau posé ne porte jamais d'objet : la copie d'un bloc en créatif emporterait ses données. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlace(BlockPlaceEvent event) {
+        Block block = event.getBlockPlaced();
+        if (Layout.isSign(block.getType())) {
+            items.strip(block);
         }
-        if (adopted > 0) {
-            plugin.getLogger().info("InteractiveSigns : " + adopted + " objet(s) repris (" + event.getWorld().getName()
-                    + ", chunk " + event.getChunk().getX() + " " + event.getChunk().getZ() + ").");
+    }
+
+    // ------------------------------------------------------------------ chunks
+
+    /** Chunk chargé : ses panneaux occupés entrent dans l'index des objets dessinés. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onChunkLoad(ChunkLoadEvent event) {
+        if (!event.isNewChunk()) {
+            items.index(event.getChunk());
         }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
-    public void onEntitiesUnload(EntitiesUnloadEvent event) {
+    public void onChunkUnload(ChunkUnloadEvent event) {
+        displays.forget(event.getChunk());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onWorldUnload(WorldUnloadEvent event) {
+        displays.forgetWorld(event.getWorld());
+    }
+
+    /** Anciens objets (vraies entités de SHItemSigns 1.x et d'InteractiveSigns) : rangés dans leur panneau. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onEntitiesLoad(EntitiesLoadEvent event) {
         for (Entity entity : event.getEntities()) {
-            if (entity instanceof ItemDisplay display) {
-                items.untrack(display);
+            if (entity instanceof ItemDisplay display && display.isValid()) {
+                items.adopt(display);
             }
         }
+    }
+
+    // ------------------------------------------------------------------ chunks des joueurs
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerChunkLoad(PlayerChunkLoadEvent event) {
+        displays.show(event.getPlayer(), event.getChunk());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerChunkUnload(PlayerChunkUnloadEvent event) {
+        displays.hide(event.getPlayer(), event.getChunk());
     }
 }

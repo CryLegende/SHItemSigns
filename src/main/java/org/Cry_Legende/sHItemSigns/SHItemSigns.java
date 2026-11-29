@@ -1,36 +1,45 @@
 package org.Cry_Legende.sHItemSigns;
 
+import org.bukkit.Chunk;
 import org.bukkit.World;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.ItemDisplay;
+import org.bukkit.permissions.Permission;
+import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.logging.Level;
 
 /**
- * SHItemSigns : objets posés sur les panneaux (remplace InteractiveSigns). Les objets sont des item_display vanilla,
- * sauvegardés avec leur chunk ; ceux d'InteractiveSigns sont repris au chargement de leur chunk. Un objet dont le
- * panneau n'existe plus est supprimé. Les protections
- * d'île (SuperiorSkyblock2) et de région (WorldGuard) sont facultatives.
+ * SHItemSigns : objets posés sur les panneaux (remplace InteractiveSigns). Chaque objet est gardé dans les données du
+ * panneau et dessiné chez les joueurs par un item_display qui n'existe que chez eux, envoyé avec le chunk. Les objets
+ * posés avant 2.0 (vraies entités, de SHItemSigns 1.x ou d'InteractiveSigns) sont rangés dans leur panneau au
+ * chargement de leur chunk. Les protections d'île (SuperiorSkyblock2) et de région (WorldGuard) sont facultatives.
  */
 public final class SHItemSigns extends JavaPlugin {
 
     private volatile Settings settings;
     private volatile Messages messages;
-    private SignItems items;
-    private BukkitTask sweepTask;
+    private Displays displays;
 
     @Override
     public void onEnable() {
+        // Un premier chargement à chaud n'enregistre pas les permissions du plugin.yml : les nœuds manquants sont ajoutés
+        PluginManager pm = getServer().getPluginManager();
+        for (Permission permission : getPluginMeta().getPermissions()) {
+            if (pm.getPermission(permission.getName()) == null) {
+                pm.addPermission(permission);
+            }
+        }
         // Les deux plugins ensemble poseraient et lâcheraient chaque objet deux fois : SHItemSigns s'efface
-        if (getServer().getPluginManager().getPlugin("InteractiveSigns") != null) {
+        if (pm.getPlugin("InteractiveSigns") != null) {
             getLogger().severe("InteractiveSigns est encore installé : SHItemSigns ne démarre pas. Retirer "
                     + "InteractiveSigns puis redémarrer (ses objets seront repris).");
-            getServer().getPluginManager().disablePlugin(this);
+            pm.disablePlugin(this);
             return;
         }
         saveDefaultConfig();
@@ -46,7 +55,7 @@ public final class SHItemSigns extends JavaPlugin {
         }
 
         RegionGuard regions = null;
-        if (getServer().getPluginManager().isPluginEnabled("WorldGuard")) {
+        if (pm.isPluginEnabled("WorldGuard")) {
             try {
                 regions = new RegionGuard();
             } catch (LinkageError e) {
@@ -54,7 +63,7 @@ public final class SHItemSigns extends JavaPlugin {
             }
         }
         IslandGuard islands = null;
-        if (getServer().getPluginManager().isPluginEnabled("SuperiorSkyblock2")) {
+        if (pm.isPluginEnabled("SuperiorSkyblock2")) {
             try {
                 islands = new IslandGuard();
             } catch (LinkageError e) {
@@ -62,8 +71,27 @@ public final class SHItemSigns extends JavaPlugin {
             }
         }
 
-        SignItems items = new SignItems(this, islands, regions);
-        getServer().getPluginManager().registerEvents(new SignListener(this, items), this);
+        Packets packets = null;
+        try {
+            packets = new Packets();
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            getLogger().log(Level.SEVERE, "Ce serveur ne permet pas d'envoyer les objets par paquets : ils restent dans "
+                    + "les panneaux (pose, reprise et casse fonctionnent) mais ne sont plus dessinés.", e);
+        }
+        Displays displays = new Displays(this, packets, settings.viewRange);
+        SignItems items = new SignItems(this, new SignStore(this), displays, islands, regions);
+        pm.registerEvents(new SignListener(this, items, displays), this);
+        boolean cut = false;
+        if (pm.isPluginEnabled("SHWorldEditJoueur")) {
+            try {
+                Class.forName("org.Cry_Legende.sHWorldEditJoueur.api.PlayerCutBlocksEvent");
+                pm.registerEvents(new CutListener(displays), this);
+                cut = true;
+            } catch (ClassNotFoundException | LinkageError e) {
+                getLogger().warning("SHWorldEditJoueur sans PlayerCutBlocksEvent (1.4 demandé) : l'objet d'un panneau "
+                        + "coupé par /cut est perdu.");
+            }
+        }
         PluginCommand command = getCommand("shitemsigns");
         if (command != null) {
             AdminCommand executor = new AdminCommand(this, items);
@@ -71,37 +99,36 @@ public final class SHItemSigns extends JavaPlugin {
             command.setTabCompleter(executor);
         }
 
-        // Chunks déjà chargés avant l'activation : leurs objets n'auront pas d'événement de chargement
+        // Chunks déjà chargés avant l'activation : ils n'auront pas d'événement de chargement
         int adopted = 0;
         for (World world : getServer().getWorlds()) {
+            for (Chunk chunk : world.getLoadedChunks()) {
+                items.index(chunk);
+            }
             for (ItemDisplay display : world.getEntitiesByClass(ItemDisplay.class)) {
-                boolean legacy = SignItems.isLegacy(display);
-                if (items.sideOf(display) != null && items.keepOrRemove(display) && legacy) {
+                SignItems.Adopted result = items.adopt(display);
+                if (result == SignItems.Adopted.MOVED || result == SignItems.Adopted.MOVED_LEGACY) {
                     adopted++;
                 }
             }
         }
-        this.items = items;
-        scheduleSweep();
+        this.displays = displays;
         getLogger().info("SHItemSigns prêt (île : " + (islands != null ? "oui" : "non") + ", régions : "
-                + (regions != null ? "oui" : "non") + ", objets d'InteractiveSigns repris au démarrage : " + adopted + ").");
+                + (regions != null ? "oui" : "non") + ", /cut : " + (cut ? "oui" : "non") + ", objets dessinés : "
+                + (packets != null ? "oui" : "NON") + ", faces occupées des chunks chargés : " + displays.size()
+                + ", anciens objets rangés au démarrage : " + adopted + ").");
+    }
+
+    @Override
+    public void onDisable() {
+        if (displays != null) {
+            displays.hideAll();
+            displays = null;
+        }
     }
 
     Settings settings() {
         return settings;
-    }
-
-    /** Vérification régulière des objets des chunks chargés (relancée à chaque reload). */
-    private void scheduleSweep() {
-        if (sweepTask != null) {
-            sweepTask.cancel();
-            sweepTask = null;
-        }
-        long period = settings.checkTicks;
-        if (period > 0) {
-            SignItems target = items;
-            sweepTask = getServer().getScheduler().runTaskTimer(this, target::sweep, period, period);
-        }
     }
 
     Messages messages() {
@@ -124,8 +151,8 @@ public final class SHItemSigns extends JavaPlugin {
         reloadConfig();
         settings = Settings.load(getConfig());
         messages = loaded;
-        if (items != null) {
-            scheduleSweep();
+        if (displays != null) {
+            displays.setViewRange(settings.viewRange);
         }
     }
 

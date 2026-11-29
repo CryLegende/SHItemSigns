@@ -1,12 +1,14 @@
 package org.Cry_Legende.sHItemSigns;
 
 import org.bukkit.Bukkit;
+import org.bukkit.Chunk;
 import org.bukkit.Effect;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.SoundCategory;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
 import org.bukkit.block.Sign;
 import org.bukkit.block.sign.Side;
 import org.bukkit.entity.ItemDisplay;
@@ -17,18 +19,18 @@ import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.Iterator;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 
 /**
- * Les objets posés sur les panneaux. Un objet est un item_display au centre du bloc du panneau, marqué dans ses
- * données (PDC) par la face qu'il occupe : rien d'autre n'est stocké, le panneau et l'objet se retrouvent par leur
- * position. Tout se fait dans l'événement, sur le thread du monde : retirer l'entité et rendre l'objet arrivent dans
- * le même tick, l'objet ne peut donc ressortir qu'une fois.
+ * Les objets posés sur les panneaux. Un objet est gardé dans les données du panneau ({@link SignStore}) et dessiné
+ * chez les joueurs par un item_display qui n'existe que chez eux ({@link Displays}). Tout se fait dans l'événement, sur
+ * le thread du chunk du panneau : vider la face et rendre l'objet arrivent dans le même tick, l'objet ne peut donc
+ * ressortir qu'une fois.
  */
 final class SignItems {
 
@@ -39,206 +41,189 @@ final class SignItems {
     private static final NamespacedKey OLD_FRONT = NamespacedKey.minecraft("interactivesigns.front");
     private static final NamespacedKey OLD_BACK = NamespacedKey.minecraft("interactivesigns.back");
 
-    /**
-     * Boîte de culling (largeur et hauteur de l'entité, vues par le client seulement). Le client l'élargit encore
-     * d'un demi-bloc de chaque côté : 1 couvre tout le bloc du panneau et ce qui en dépasse. À 0 (InteractiveSigns),
-     * le client dessine l'objet même hors de l'écran.
-     */
-    private static final float BOX = 1.0f;
+    /** Ce que devient un ancien objet (vraie entité) au chargement de son chunk. */
+    enum Adopted { NOT_OURS, MOVED, MOVED_LEGACY, ORPHAN, ALREADY }
 
     private final SHItemSigns plugin;
-    private final NamespacedKey sideKey;
+    private final SignStore store;
+    private final Displays displays;
+    /** Marque des objets de SHItemSigns 1.x (item_display réels) : la face occupée. */
+    private final NamespacedKey oldSideKey;
     private final IslandGuard islands;
     private final RegionGuard regions;
     private volatile boolean guardFailureLogged;
 
-    SignItems(SHItemSigns plugin, IslandGuard islands, RegionGuard regions) {
+    SignItems(SHItemSigns plugin, SignStore store, Displays displays, IslandGuard islands, RegionGuard regions) {
         this.plugin = plugin;
-        this.sideKey = new NamespacedKey(plugin, "side");
+        this.store = store;
+        this.displays = displays;
+        this.oldSideKey = new NamespacedKey(plugin, "side");
         this.islands = islands;
         this.regions = regions;
     }
 
     // ------------------------------------------------------------------ données
 
-    /**
-     * Face occupée par cet objet, ou null si l'entité n'est pas un objet de panneau. Un objet posé par
-     * InteractiveSigns est repris au passage (marque convertie, affichage réglé), sans toucher à l'objet lui-même.
-     */
-    Side sideOf(ItemDisplay display) {
-        PersistentDataContainer data = display.getPersistentDataContainer();
-        String side = data.get(sideKey, PersistentDataType.STRING);
-        if (side != null) {
-            return "back".equals(side) ? Side.BACK : Side.FRONT;
-        }
-        return adopt(display, data);
+    /** Objet posé sur cette face du panneau, ou null. */
+    SignItem on(Block block, Side side) {
+        return block.getState(false) instanceof Sign sign ? store.get(sign, side) : null;
     }
 
-    /** Vrai si l'entité vient d'InteractiveSigns et n'a pas encore été reprise. */
-    static boolean isLegacy(ItemDisplay display) {
-        PersistentDataContainer data = display.getPersistentDataContainer();
-        return data.has(OLD_FRONT) || data.has(OLD_BACK);
+    boolean occupied(Block block, Side side) {
+        return block.getState(false) instanceof Sign sign && store.has(sign, side);
     }
 
-    private Side adopt(ItemDisplay display, PersistentDataContainer data) {
-        boolean front = data.has(OLD_FRONT);
-        if (!front && !data.has(OLD_BACK)) {
-            return null;
-        }
-        Side side = front ? Side.FRONT : Side.BACK;
-        data.set(sideKey, PersistentDataType.STRING, front ? "front" : "back");
-        data.remove(OLD_FRONT);
-        data.remove(OLD_BACK);
-        fit(display);
-        return side;
-    }
-
-    // ------------------------------------------------------------------ objets sans panneau
-
-    /**
-     * Objets des chunks chargés (thread du monde seulement). Un panneau peut disparaître sans événement (WorldEdit,
-     * un plugin qui change le bloc) : la vérification régulière supprime alors son objet.
-     */
-    private final Set<ItemDisplay> loaded = Collections.newSetFromMap(new IdentityHashMap<>());
-    private int removedSinceLog;
-
-    /** Vrai si le bloc de l'objet n'est plus un panneau. */
-    static boolean isOrphan(ItemDisplay display) {
-        return !Layout.isSign(display.getLocation().getBlock().getType());
-    }
-
-    /**
-     * Objet de panneau qui vient d'être chargé : supprimé si son panneau n'existe plus, sinon réglé et suivi. Rend
-     * vrai s'il est gardé.
-     */
-    boolean keepOrRemove(ItemDisplay display) {
-        if (isOrphan(display)) {
-            remove(display);
-            return false;
-        }
-        fit(display);
-        loaded.add(display);
-        return true;
-    }
-
-    void untrack(ItemDisplay display) {
-        loaded.remove(display);
-    }
-
-    /** Supprime les objets dont le panneau a disparu depuis le dernier passage. */
-    void sweep() {
-        for (Iterator<ItemDisplay> it = loaded.iterator(); it.hasNext(); ) {
-            ItemDisplay display = it.next();
-            if (!display.isValid()) {
-                it.remove();
-            } else if (isOrphan(display)) {
-                it.remove();
-                remove(display);
+    /** Faces occupées des panneaux d'un chunk qui vient d'être chargé, mises dans l'index des objets dessinés. */
+    void index(Chunk chunk) {
+        Map<Displays.Face, SignItem> found = null;
+        for (BlockState state : chunk.getTileEntities(block -> Layout.isSign(block.getType()), false)) {
+            if (!(state instanceof Sign sign) || !store.hasAny(sign)) {
+                continue;
+            }
+            for (Side side : Side.values()) {
+                SignItem item = store.get(sign, side);
+                if (item != null) {
+                    if (found == null) {
+                        found = new HashMap<>();
+                    }
+                    found.put(Displays.Face.of(state.getBlock(), side), item);
+                }
             }
         }
+        if (found != null) {
+            displays.index(chunk, found);
+        }
     }
 
-    /** Supprime l'objet sans le rendre : son panneau a disparu sans être cassé (sinon il serait tombé au sol). */
-    private void remove(ItemDisplay display) {
+    // ------------------------------------------------------------------ anciens objets (vraies entités)
+
+    private final AtomicInteger moved = new AtomicInteger();
+    private final AtomicInteger movedLegacy = new AtomicInteger();
+    private final AtomicInteger orphans = new AtomicInteger();
+    private final AtomicBoolean reportPending = new AtomicBoolean();
+
+    /**
+     * Objet posé avant 2.0 (item_display réel de SHItemSigns 1.x ou d'InteractiveSigns) : l'objet, sa transformation
+     * et son orientation passent dans les données du panneau, puis l'entité est retirée. Celui dont le panneau n'existe
+     * plus est seulement retiré. Une face déjà occupée (reprise déjà faite, entité pas encore sauvegardée sans elle)
+     * garde son objet : l'entité est retirée sans rien ajouter.
+     */
+    Adopted adopt(ItemDisplay display) {
+        PersistentDataContainer data = display.getPersistentDataContainer();
+        String marked = data.get(oldSideKey, PersistentDataType.STRING);
+        boolean legacy = marked == null;
+        Side side;
+        if (marked != null) {
+            side = "back".equals(marked) ? Side.BACK : Side.FRONT;
+        } else if (data.has(OLD_FRONT)) {
+            side = Side.FRONT;
+        } else if (data.has(OLD_BACK)) {
+            side = Side.BACK;
+        } else {
+            return Adopted.NOT_OURS;
+        }
+        Location at = display.getLocation();
+        Block block = at.getBlock();
+        ItemStack stack = display.getItemStack();
+        if (!(block.getState(false) instanceof Sign sign) || stack.isEmpty()) {
+            display.remove();
+            count(orphans);
+            return Adopted.ORPHAN;
+        }
+        if (store.has(sign, side)) {
+            display.remove();
+            return Adopted.ALREADY;
+        }
+        SignItem item = new SignItem(stack, display.getTransformation(), at.getYaw(), at.getPitch());
+        store.set(sign, side, item);
         display.remove();
-        if (removedSinceLog++ == 0) {
-            // une ligne pour toute une série (chargement d'une île, WorldEdit sur une zone)
+        displays.put(block, side, item);
+        count(legacy ? movedLegacy : moved);
+        return legacy ? Adopted.MOVED_LEGACY : Adopted.MOVED;
+    }
+
+    /** Une ligne pour toute une série (chargement d'une île). */
+    private void count(AtomicInteger counter) {
+        counter.incrementAndGet();
+        if (reportPending.compareAndSet(false, true)) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                plugin.getLogger().info(removedSinceLog + " objet(s) sans panneau supprimé(s).");
-                removedSinceLog = 0;
+                reportPending.set(false);
+                int n = moved.getAndSet(0);
+                int legacy = movedLegacy.getAndSet(0);
+                int gone = orphans.getAndSet(0);
+                plugin.getLogger().info("Objets de panneau rangés dans leur panneau : " + (n + legacy)
+                        + " (dont " + legacy + " d'InteractiveSigns), sans panneau supprimés : " + gone + ".");
             }, 200L);
         }
     }
 
-    /** Boîte de culling et distance d'affichage, seulement si elles diffèrent (sinon rien n'est renvoyé aux joueurs). */
-    void fit(ItemDisplay display) {
-        if (display.getDisplayWidth() != BOX) {
-            display.setDisplayWidth(BOX);
-        }
-        if (display.getDisplayHeight() != BOX) {
-            display.setDisplayHeight(BOX);
-        }
-        float range = plugin.settings().viewRange;
-        if (display.getViewRange() != range) {
-            display.setViewRange(range);
-        }
-    }
-
-    /** Objets de ce panneau, toutes faces confondues. */
-    List<ItemDisplay> on(Block sign) {
-        List<ItemDisplay> found = new ArrayList<>(2);
-        for (ItemDisplay display : sign.getWorld().getNearbyEntitiesByType(ItemDisplay.class, center(sign), 0.1)) {
-            if (display.isValid() && sideOf(display) != null) {
-                found.add(display);
-            }
-        }
-        return found;
-    }
-
-    /** Objet posé sur cette face du panneau, ou null. */
-    ItemDisplay on(Block sign, Side side) {
-        for (ItemDisplay display : sign.getWorld().getNearbyEntitiesByType(ItemDisplay.class, center(sign), 0.1)) {
-            if (display.isValid() && sideOf(display) == side) {
-                return display;
-            }
-        }
-        return null;
-    }
-
-    private static Location center(Block block) {
-        return block.getLocation().add(0.5, 0.5, 0.5);
-    }
-
     // ------------------------------------------------------------------ actions
 
-    /** Pose une copie de l'objet (un exemplaire). Rend l'entité, ou null si le monde l'a refusée. */
-    ItemDisplay place(Block sign, Side side, ItemStack one) {
-        Location at = Layout.anchor(sign, side);
-        var transformation = Layout.transformation(Layout.shape(sign.getType()), side, one.getType());
-        float range = plugin.settings().viewRange;
-        ItemDisplay display = sign.getWorld().spawn(at, ItemDisplay.class, entity -> {
-            // Tout est réglé avant l'ajout au monde : les joueurs reçoivent l'entité complète en une fois
-            entity.setItemStack(one);
-            entity.setTransformation(transformation);
-            entity.setDisplayWidth(BOX);
-            entity.setDisplayHeight(BOX);
-            entity.setViewRange(range);
-            entity.getPersistentDataContainer().set(sideKey, PersistentDataType.STRING,
-                    side == Side.BACK ? "back" : "front");
-        });
-        if (!display.isValid()) {
-            return null;
-        }
-        loaded.add(display);
-        return display;
-    }
-
-    /** Retire l'objet du panneau et le met dans l'inventaire (le surplus tombe aux pieds du joueur). */
-    void give(Player player, ItemDisplay display) {
-        ItemStack stack = display.getItemStack();
-        display.remove();
-        loaded.remove(display);
-        if (stack.isEmpty()) {
+    /** Pose une copie de l'objet (un exemplaire) sur la face, vide. */
+    void place(Block block, Side side, ItemStack one) {
+        if (!(block.getState(false) instanceof Sign sign)) {
             return;
         }
+        Location at = Layout.anchor(block, side);
+        SignItem item = new SignItem(one, Layout.transformation(Layout.shape(block.getType()), side, one.getType()),
+                at.getYaw(), at.getPitch());
+        store.set(sign, side, item);
+        displays.put(block, side, item);
+    }
+
+    /** Retire l'objet de la face et le met dans l'inventaire (le surplus tombe aux pieds du joueur). */
+    boolean give(Player player, Block block, Side side) {
+        if (!(block.getState(false) instanceof Sign sign)) {
+            return false;
+        }
+        SignItem item = store.get(sign, side);
+        if (!store.remove(sign, side)) {
+            return false;
+        }
+        displays.remove(block, side);
+        if (item != null) {
+            give(player, item.stack());
+        }
+        return true;
+    }
+
+    static void give(Player player, ItemStack stack) {
         for (ItemStack rest : player.getInventory().addItem(stack).values()) {
-            player.getWorld().dropItem(player.getLocation(), rest, item -> item.setOwner(player.getUniqueId()));
+            player.getWorld().dropItem(player.getLocation(), rest, drop -> drop.setOwner(player.getUniqueId()));
         }
     }
 
     /** Le panneau disparaît : chaque objet tombe au centre du bloc. Rend le nombre d'objets lâchés. */
-    int dropAll(Block sign) {
-        List<ItemDisplay> displays = on(sign);
-        Location center = center(sign);
-        for (ItemDisplay display : displays) {
-            ItemStack stack = display.getItemStack();
-            display.remove();
-            loaded.remove(display);
-            if (!stack.isEmpty()) {
-                sign.getWorld().dropItemNaturally(center, stack);
+    int dropAll(Block block) {
+        if (!(block.getState(false) instanceof Sign sign)) {
+            return 0;
+        }
+        List<ItemStack> stacks = new ArrayList<>(2);
+        for (Side side : Side.values()) {
+            SignItem item = store.get(sign, side);
+            // Face vidée avant de lâcher : un second événement pour le même bloc ne trouve plus rien
+            if (store.remove(sign, side)) {
+                displays.remove(block, side);
+                if (item != null) {
+                    stacks.add(item.stack());
+                }
             }
         }
-        return displays.size();
+        Location center = block.getLocation().add(0.5, 0.5, 0.5);
+        for (ItemStack stack : stacks) {
+            block.getWorld().dropItemNaturally(center, stack);
+        }
+        return stacks.size();
+    }
+
+    /** Panneau qui vient d'être posé avec des données d'objet (copie de bloc en créatif) : elles sont retirées. */
+    void strip(Block block) {
+        if (block.getState(false) instanceof Sign sign && store.hasAny(sign)) {
+            for (Side side : Side.values()) {
+                store.remove(sign, side);
+                displays.remove(block, side);
+            }
+        }
     }
 
     /** Cire le panneau avec le rayon de miel tenu en main (non consommé en créatif), comme le jeu. */
@@ -267,6 +252,10 @@ final class SignItems {
         }
         block.getWorld().playSound(center(block), "minecraft:item.axe.wax_off", SoundCategory.BLOCKS, 1f, 1f);
         block.getWorld().playEffect(block.getLocation(), Effect.COPPER_WAX_OFF, 0);
+    }
+
+    private static Location center(Block block) {
+        return block.getLocation().add(0.5, 0.5, 0.5);
     }
 
     // ------------------------------------------------------------------ règles

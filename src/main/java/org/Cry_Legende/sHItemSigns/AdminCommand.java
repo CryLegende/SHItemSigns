@@ -1,10 +1,15 @@
 package org.Cry_Legende.sHItemSigns;
 
+import org.bukkit.Chunk;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.sign.Side;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
-import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.util.StringUtil;
 import org.jetbrains.annotations.NotNull;
@@ -57,7 +62,10 @@ final class AdminCommand implements CommandExecutor, TabCompleter {
         }
     }
 
-    /** Reprend les objets des panneaux autour du joueur (cube de côté 2 × rayon) et les met dans son inventaire. */
+    /**
+     * Reprend les objets des panneaux autour du joueur (cube de côté 2 × rayon autour de lui, centre du panneau
+     * dedans) et les met dans son inventaire.
+     */
     private void clear(CommandSender sender, String[] args) {
         if (!(sender instanceof Player player)) {
             plugin.messages().send(sender, "joueurs-seulement");
@@ -75,19 +83,38 @@ final class AdminCommand implements CommandExecutor, TabCompleter {
                 return;
             }
         }
+        Location at = player.getLocation();
+        World world = player.getWorld();
+        double r = radius;
+        List<Block> signs = new ArrayList<>();
+        for (int cx = (int) Math.floor(at.getX() - r - 1) >> 4; cx <= (int) Math.floor(at.getX() + r) >> 4; cx++) {
+            for (int cz = (int) Math.floor(at.getZ() - r - 1) >> 4; cz <= (int) Math.floor(at.getZ() + r) >> 4; cz++) {
+                if (!world.isChunkLoaded(cx, cz)) {
+                    continue;
+                }
+                Chunk chunk = world.getChunkAt(cx, cz);
+                for (BlockState state : chunk.getTileEntities(block -> Layout.isSign(block.getType())
+                        && Math.abs(block.getX() + 0.5 - at.getX()) <= r
+                        && Math.abs(block.getY() + 0.5 - at.getY()) <= r
+                        && Math.abs(block.getZ() + 0.5 - at.getZ()) <= r, false)) {
+                    signs.add(state.getBlock());
+                }
+            }
+        }
         int count = 0;
-        for (ItemDisplay display : player.getWorld().getNearbyEntitiesByType(ItemDisplay.class, player.getLocation(), radius)) {
-            if (display.isValid() && items.sideOf(display) != null) {
-                items.give(player, display);
-                count++;
+        for (Block sign : signs) {
+            for (Side side : Side.values()) {
+                if (items.give(player, sign, side)) {
+                    count++;
+                }
             }
         }
         if (count == 0) {
             plugin.messages().send(player, "clear-aucun", "radius", String.valueOf(radius));
         } else {
             plugin.getLogger().info(player.getName() + " a repris " + count + " objet(s) de panneau autour de "
-                    + player.getWorld().getName() + " " + player.getLocation().getBlockX() + " "
-                    + player.getLocation().getBlockY() + " " + player.getLocation().getBlockZ() + " (rayon " + radius + ").");
+                    + world.getName() + " " + at.getBlockX() + " " + at.getBlockY() + " " + at.getBlockZ()
+                    + " (rayon " + radius + ").");
             plugin.messages().send(player, "clear-fait", "count", String.valueOf(count), "radius", String.valueOf(radius));
         }
     }

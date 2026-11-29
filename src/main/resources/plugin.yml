@@ -4,7 +4,7 @@ main: org.Cry_Legende.sHItemSigns.SHItemSigns
 api-version: '1.21'
 author: Cry_Legende
 description: Objets posés sur les panneaux, en 3D, repris d'un clic (remplace InteractiveSigns).
-softdepend: [WorldGuard, SuperiorSkyblock2]
+softdepend: [WorldGuard, SuperiorSkyblock2, SHWorldEditJoueur]
 
 commands:
   shitemsigns:
