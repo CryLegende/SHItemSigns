@@ -10,7 +10,6 @@ commands:
   shitemsigns:
     description: Administration de SHItemSigns.
     usage: /<command> <reload|clear>
-    aliases: [interactivesings, ins]
 
 permissions:
   shitemsigns.use:

@@ -56,8 +56,8 @@ Poser demande de pouvoir construire, reprendre de pouvoir casser (casser le pann
 
 | Commande | Alias | Description | Permission |
 |---|---|---|---|
-| `/shitemsigns reload` | `/interactivesings`, `/ins` | Recharge `config.yml` et `messages.yml` ; si un fichier est illisible, l'ancienne configuration reste active. | `shitemsigns.admin.reload` |
-| `/shitemsigns clear [rayon]` | `/interactivesings`, `/ins` | Reprend les objets des panneaux autour de soi (rayon 1 par défaut, 16 au plus) et les met dans son inventaire. | `shitemsigns.admin.clear` |
+| `/shitemsigns reload` | — | Recharge `config.yml` et `messages.yml` ; si un fichier est illisible, l'ancienne configuration reste active. | `shitemsigns.admin.reload` |
+| `/shitemsigns clear [rayon]` | — | Reprend les objets des panneaux autour de soi (rayon 1 par défaut, 16 au plus) et les met dans son inventaire. | `shitemsigns.admin.clear` |
 
 `reload` fonctionne depuis la console.
 

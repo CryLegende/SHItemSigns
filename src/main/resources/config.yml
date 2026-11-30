@@ -26,7 +26,7 @@
 #   - Régions WorldGuard : il faut pouvoir construire dans la région (membres, flag build, contournement).
 #   - Mode aventure : refusé.
 #
-# Commandes (alias /interactivesings, /ins) :
+# Commandes :
 #   /shitemsigns reload           Recharge config.yml et messages.yml ; en cas d'erreur de lecture, l'ancienne
 #                                 configuration reste active. Aucune clé ne demande de redémarrage.
 #   /shitemsigns clear [rayon]    Reprend les objets des panneaux autour de soi (rayon 1 par défaut, 16 au plus)
