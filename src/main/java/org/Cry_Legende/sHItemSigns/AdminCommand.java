@@ -18,7 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** /shitemsigns reload | clear [rayon] (alias /interactivesings et /ins, les noms d'InteractiveSigns). */
+/** /shitemsigns reload | clear [rayon] (alias /interactivesings et /ins). */
 final class AdminCommand implements CommandExecutor, TabCompleter {
 
     private static final List<String> SUBCOMMANDS = List.of("reload", "clear");

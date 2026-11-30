@@ -21,8 +21,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Où et comment un objet est dessiné sur un panneau. Les valeurs sont celles d'InteractiveSigns en mode 3D
- * (enable_items_volume: true), pour que les objets posés avant et après le changement de plugin aient la même allure.
+ * Où et comment un objet est dessiné sur un panneau : même allure pour tous les objets, posés avant ou après le
+ * passage au rangement dans le panneau.
  * L'entité est au centre du bloc, tournée vers le panneau ; la transformation place l'objet sur la face.
  */
 final class Layout {

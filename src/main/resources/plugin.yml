@@ -3,7 +3,7 @@ version: '${project.version}'
 main: org.Cry_Legende.sHItemSigns.SHItemSigns
 api-version: '1.21'
 author: Cry_Legende
-description: Objets posés sur les panneaux, en 3D, repris d'un clic (remplace InteractiveSigns).
+description: Poser un objet sur un panneau, en 3D, et le reprendre d'un clic.
 softdepend: [WorldGuard, SuperiorSkyblock2, SHWorldEditJoueur]
 
 commands:

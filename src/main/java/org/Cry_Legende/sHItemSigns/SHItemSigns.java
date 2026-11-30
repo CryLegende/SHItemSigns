@@ -15,7 +15,7 @@ import java.io.IOException;
 import java.util.logging.Level;
 
 /**
- * SHItemSigns : objets posés sur les panneaux (remplace InteractiveSigns). Chaque objet est gardé dans les données du
+ * SHItemSigns : objets posés sur les panneaux. Chaque objet est gardé dans les données du
  * panneau et dessiné chez les joueurs par un item_display qui n'existe que chez eux, envoyé avec le chunk. Les objets
  * posés avant 2.0 (vraies entités, de SHItemSigns 1.x ou d'InteractiveSigns) sont rangés dans leur panneau au
  * chargement de leur chunk. Les protections d'île (SuperiorSkyblock2) et de région (WorldGuard) sont facultatives.

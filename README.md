@@ -4,7 +4,7 @@
 
 # SHItemSigns
 
-*Poser un objet sur un panneau, en 3D, et le reprendre d'un clic (remplace InteractiveSigns).*
+*Poser un objet sur un panneau, en 3D, et le reprendre d'un clic.*
 
 <img src="https://img.shields.io/badge/Paper-26.3-f2a900?style=for-the-badge" alt="Paper 26.3"> <img src="https://img.shields.io/badge/Java-25-e76f00?style=for-the-badge" alt="Java 25"> <img src="https://img.shields.io/badge/SkyHand-Opale-3aa655?style=for-the-badge" alt="SkyHand Opale">
 
@@ -13,6 +13,8 @@
 ---
 
 ## Présentation
+
+Poser un objet sur un panneau, en 3D, et le reprendre d'un clic.
 
 | Action | Comment |
 |---|---|
@@ -25,7 +27,7 @@ Panneaux sur pied, muraux et suspendus (au plafond ou au mur), les deux faces. L
 
 Quand le panneau est cassé (à la main, par une explosion, le feu, décroché parce que le bloc qui le tient est retiré ou tiré par un piston, recouvert par un arbre qui pousse), ses objets tombent au sol, une seule fois. Coupé par `/cut` (SHWorldEditJoueur), ses objets vont à celui qui coupe. Un panneau qui disparaît sans être cassé (WorldEdit, plugin qui change le bloc) emporte son objet avec ses données. Aucun objet ne peut rester en l'air sans panneau.
 
-Utilisé sur : **Opale**. Minecraft 26.3 (Paper ou dérivé), aucune dépendance obligatoire.
+Utilisé sur : **Opale**.
 
 ## Protections
 
@@ -44,16 +46,20 @@ Poser demande de pouvoir construire, reprendre de pouvoir casser (casser le pann
 - **Réseau** : exactement les paquets qu'envoyait une vraie entité qui arrive à portée (ajout + données en un seul paquet groupé, construits par le serveur à partir d'un `item_display` jamais ajouté au monde), sans les renvois de position que le jeu fait pour les entités immobiles. Un objet trop lourd (livre écrit, boîte de shulker remplie...) est refusé (`taille-max-objet`), puisque chaque joueur qui reçoit le chunk le reçoit en entier.
 - **Client** : chaque objet a une boîte de culling (1 × 1 bloc, que le client agrandit encore d'un demi-bloc) et une distance d'affichage (32 blocs par défaut). Il n'est dessiné que s'il est à l'écran.
 - **Doublons impossibles** : poser, reprendre et lâcher se font dans l'événement, sur le thread du chunk, dans le même tick : la face est vidée avant que l'objet soit rendu ou lâché. Un double clic ou deux joueurs sur la même face voient la face déjà occupée, ou déjà vide. Un panneau posé ne porte jamais d'objet (la copie d'un bloc en créatif emporterait ses données).
-- **Anciens objets** : ceux de SHItemSigns 1.x (`shitemsigns:side`) et d'InteractiveSigns (`minecraft:interactivesigns.front` / `.back`), de vraies entités, sont rangés dans leur panneau au chargement de leur chunk, même des jours plus tard : objet, transformation et orientation recopiés, puis l'entité est retirée. Celui dont le panneau n'existe plus est supprimé. Si InteractiveSigns est encore installé, SHItemSigns ne démarre pas (les deux ensemble lâcheraient chaque objet deux fois).
+- **Objets en entités** : ceux de SHItemSigns 1.x (`shitemsigns:side`) et d'InteractiveSigns (`minecraft:interactivesigns.front` / `.back`), de vraies entités, sont rangés dans leur panneau au chargement de leur chunk, même des jours plus tard : objet, transformation et orientation recopiés, puis l'entité est retirée. Celui dont le panneau n'existe plus est supprimé. Si InteractiveSigns est encore installé, SHItemSigns ne démarre pas (les deux ensemble lâcheraient chaque objet deux fois).
+
+## Dépendances
+
+- Optionnelles : `WorldGuard`, `SuperiorSkyblock2`, `SHWorldEditJoueur`
 
 ## Commandes
 
-| Commande | Description | Permission |
-|---|---|---|
-| `/shitemsigns reload` | Recharge `config.yml` et `messages.yml` ; si un fichier est illisible, l'ancienne configuration reste active. | `shitemsigns.admin.reload` |
-| `/shitemsigns clear [rayon]` | Reprend les objets des panneaux autour de soi (rayon 1 par défaut, 16 au plus) et les met dans son inventaire. | `shitemsigns.admin.clear` |
+| Commande | Alias | Description | Permission |
+|---|---|---|---|
+| `/shitemsigns reload` | `/interactivesings`, `/ins` | Recharge `config.yml` et `messages.yml` ; si un fichier est illisible, l'ancienne configuration reste active. | `shitemsigns.admin.reload` |
+| `/shitemsigns clear [rayon]` | `/interactivesings`, `/ins` | Reprend les objets des panneaux autour de soi (rayon 1 par défaut, 16 au plus) et les met dans son inventaire. | `shitemsigns.admin.clear` |
 
-Alias : `/interactivesings`, `/ins` (les noms d'InteractiveSigns). `reload` fonctionne depuis la console.
+`reload` fonctionne depuis la console.
 
 ## Permissions
 
@@ -62,11 +68,12 @@ Alias : `/interactivesings`, `/ins` (les noms d'InteractiveSigns). `reload` fonc
 | `shitemsigns.use` | Poser et reprendre des objets. | `true` |
 | `shitemsigns.bypass` | Poser et reprendre malgré les protections d'île et de région. | `op` |
 | `shitemsigns.admin` | Toutes les sous-commandes de `/shitemsigns` (parent de `shitemsigns.admin.<sous-commande>`). | `op` |
-| `shitemsigns.admin.reload` `.clear` | Une sous-commande. | `op` |
+| `shitemsigns.admin.reload` | `/shitemsigns reload`. | `op` |
+| `shitemsigns.admin.clear` | `/shitemsigns clear`. | `op` |
 
 ## Configuration
 
-Fichiers par défaut du plugin (valeurs d'exemple). Cliquez sur un fichier pour l'ouvrir :
+Fichiers par défaut, avec des valeurs d'exemple. Cliquez sur un fichier pour l'ouvrir :
 
 <pre>
 plugins/SHItemSigns/

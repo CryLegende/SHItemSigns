@@ -1,4 +1,4 @@
-# SHItemSigns - objets posés sur les panneaux (remplace InteractiveSigns)
+# SHItemSigns - objets posés sur les panneaux
 #
 # Clic droit sur la face vide d'un panneau : l'objet tenu en main y est posé (un seul exemplaire), en 3D.
 # Clic gauche : l'objet revient dans l'inventaire (au sol, aux pieds du joueur, si l'inventaire est plein).
