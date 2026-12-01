@@ -291,7 +291,8 @@ final class SignItems {
         }
         try {
             return Bukkit.getUnsafe().serializeItemAsJson(item).toString().length() > max;
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
+            // Mesure indisponible sur ce serveur : pas de limite plutôt qu'un clic qui plante
             return false;
         }
     }

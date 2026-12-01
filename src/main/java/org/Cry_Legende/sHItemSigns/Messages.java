@@ -7,7 +7,6 @@ import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -32,11 +31,12 @@ final class Messages {
         this.texts = texts;
     }
 
-    /** Lit messages.yml ; lève l'erreur YAML telle quelle pour que l'appelant garde l'ancien état. */
+    /**
+     * Lit messages.yml (créé s'il manque, complété des messages nouveaux du jar) ; lève l'erreur YAML telle quelle pour
+     * que l'appelant garde l'ancien état.
+     */
     static Messages load(JavaPlugin plugin) throws IOException, InvalidConfigurationException {
-        YamlConfiguration yaml = new YamlConfiguration();
-        yaml.load(new File(plugin.getDataFolder(), "messages.yml"));
-        return merge(yaml, jarDefaults(plugin));
+        return merge(FichierConfig.charger(plugin, "messages.yml"), jarDefaults(plugin));
     }
 
     /** Textes du jar seuls, quand messages.yml est illisible au démarrage. */

@@ -318,8 +318,18 @@ final class Displays {
         display.setViewRange(viewRange);
         int entityId = id >= 0 ? id : display.getEntityId();
         UUID entityUuid = uuid != null ? uuid : display.getUniqueId();
-        Object spawn = packets.spawn(display, entityId, entityUuid, at.getX(), at.getY(), at.getZ(), item.yaw(), item.pitch());
-        return new Shown(entityId, entityUuid, item, spawn, packets.remove(entityId));
+        try {
+            Object spawn = packets.spawn(display, entityId, entityUuid, at.getX(), at.getY(), at.getZ(), item.yaw(), item.pitch());
+            return new Shown(entityId, entityUuid, item, spawn, packets.remove(entityId));
+        } catch (Throwable e) {
+            // Éléments internes du serveur changés : cet objet reste dans son panneau sans être dessiné, rien ne casse
+            if (!failureLogged) {
+                failureLogged = true;
+                plugin.getLogger().log(Level.WARNING, "Paquets d'un objet de panneau impossibles à construire : "
+                        + "l'objet reste dans le panneau mais n'est pas dessiné", e);
+            }
+            return new Shown(entityId, entityUuid, item, null, null);
+        }
     }
 
     private void sendToViewers(ChunkFaces faces, Object packet) {
@@ -337,7 +347,7 @@ final class Displays {
         }
         try {
             packets.send(player, packet);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
             if (!failureLogged) {
                 failureLogged = true;
                 plugin.getLogger().log(Level.WARNING, "Envoi d'un objet de panneau impossible", e);
