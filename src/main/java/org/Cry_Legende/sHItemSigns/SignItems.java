@@ -186,10 +186,9 @@ final class SignItems {
         return true;
     }
 
+    /** Rend l'objet comme /give : si l'inventaire est plein, le reste est posé sur le joueur, à son nom. */
     static void give(Player player, ItemStack stack) {
-        for (ItemStack rest : player.getInventory().addItem(stack).values()) {
-            player.getWorld().dropItem(player.getLocation(), rest, drop -> drop.setOwner(player.getUniqueId()));
-        }
+        Dons.donner(player, stack);
     }
 
     /** Le panneau disparaît : chaque objet tombe au centre du bloc. Rend le nombre d'objets lâchés. */

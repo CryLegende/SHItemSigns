@@ -1,7 +1,7 @@
 # SHItemSigns - objets posés sur les panneaux
 #
 # Clic droit sur la face vide d'un panneau : l'objet tenu en main y est posé (un seul exemplaire), en 3D.
-# Clic gauche : l'objet revient dans l'inventaire (au sol, aux pieds du joueur, si l'inventaire est plein).
+# Clic gauche : l'objet revient dans l'inventaire (le reste est posé sur le joueur, à son nom, si l'inventaire est plein).
 # Panneaux sur pied, muraux et suspendus, les deux faces.
 #   - La face visée est celle que le jeu choisit pour écrire : le côté où se tient le joueur. Un panneau mural
 #     ne prend d'objet que devant ; un clic gauche y reprend aussi un objet resté derrière.

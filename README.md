@@ -19,7 +19,7 @@ Poser un objet sur un panneau, en 3D, et le reprendre d'un clic.
 | Action | Comment |
 |---|---|
 | **Poser** | clic droit sur la face vide d'un panneau avec un objet en main : un exemplaire est posé, en 3D |
-| **Reprendre** | clic gauche sur la face : l'objet revient dans l'inventaire (à ses pieds si l'inventaire est plein) |
+| **Reprendre** | clic gauche sur la face : l'objet revient dans l'inventaire (le reste est posé sur le joueur, à son nom, si l'inventaire est plein) |
 | **Cirer** | rayon de miel sur une face occupée : plus personne n'y pose ni n'y reprend d'objet |
 | **Retirer la cire** | clic droit avec une hache sur un panneau ciré (la hache perd un point de solidité) |
 
