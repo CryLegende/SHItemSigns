@@ -14,10 +14,12 @@ import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 
 import java.util.ArrayList;
+import java.util.ConcurrentModificationException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -72,26 +74,69 @@ final class SignItems {
         return block.getState(false) instanceof Sign sign && store.has(sign, side);
     }
 
-    /** Faces occupées des panneaux d'un chunk qui vient d'être chargé, mises dans l'index des objets dessinés. */
+    /** Nombre d'essais de lecture d'un chunk dont la liste des blocs à données bouge pendant qu'on la lit. */
+    private static final int INDEX_ATTEMPTS = 6;
+
+    private final AtomicBoolean indexFailureLogged = new AtomicBoolean();
+
+    /**
+     * Faces occupées des panneaux d'un chunk qui vient d'être chargé, mises dans l'index des objets dessinés. Un chunk
+     * qui vient de passer en « complet » peut encore voir sa liste de blocs à données changer sur le fil d'une autre
+     * région pendant qu'on la parcourt : la lecture échoue alors (liste de fastutil vue en cours de modification) et est
+     * reprise quelques ticks plus tard sur le fil de la région du chunk. Ceux qui ont déjà le chunk reçoivent alors les
+     * objets ({@link Displays#index}), rien n'est perdu.
+     */
     void index(Chunk chunk) {
-        Map<Displays.Face, SignItem> found = null;
-        for (BlockState state : chunk.getTileEntities(block -> Layout.isSign(block.getType()), false)) {
-            if (!(state instanceof Sign sign) || !store.hasAny(sign)) {
-                continue;
+        if (!tryIndex(chunk)) {
+            retryIndex(chunk, 1);
+        }
+    }
+
+    private void retryIndex(Chunk chunk, int attempt) {
+        if (attempt >= INDEX_ATTEMPTS) {
+            if (indexFailureLogged.compareAndSet(false, true)) {
+                plugin.getLogger().warning("Objets des panneaux du chunk " + chunk.getWorld().getName() + " "
+                        + chunk.getX() + ", " + chunk.getZ() + " non lus après " + INDEX_ATTEMPTS + " essais : ils s'afficheront "
+                        + "à la prochaine charge du chunk (premier cas seul signalé).");
             }
-            for (Side side : Side.values()) {
-                SignItem item = store.get(sign, side);
-                if (item != null) {
-                    if (found == null) {
-                        found = new HashMap<>();
+            return;
+        }
+        try {
+            Bukkit.getRegionScheduler().runDelayed(plugin, chunk.getWorld(), chunk.getX(), chunk.getZ(), task -> {
+                if (chunk.isLoaded() && !tryIndex(chunk)) {
+                    retryIndex(chunk, attempt + 1);
+                }
+            }, 2L * attempt);
+        } catch (IllegalPluginAccessException e) {
+            // plugin en arrêt : plus rien à dessiner
+        }
+    }
+
+    /** Lit les panneaux du chunk ; faux si la liste des blocs à données a changé pendant la lecture. */
+    private boolean tryIndex(Chunk chunk) {
+        Map<Displays.Face, SignItem> found = null;
+        try {
+            for (BlockState state : chunk.getTileEntities(block -> Layout.isSign(block.getType()), false)) {
+                if (!(state instanceof Sign sign) || !store.hasAny(sign)) {
+                    continue;
+                }
+                for (Side side : Side.values()) {
+                    SignItem item = store.get(sign, side);
+                    if (item != null) {
+                        if (found == null) {
+                            found = new HashMap<>();
+                        }
+                        found.put(Displays.Face.of(state.getBlock(), side), item);
                     }
-                    found.put(Displays.Face.of(state.getBlock(), side), item);
                 }
             }
+        } catch (NullPointerException | ConcurrentModificationException | IndexOutOfBoundsException e) {
+            return false;
         }
         if (found != null) {
             displays.index(chunk, found);
         }
+        return true;
     }
 
     // ------------------------------------------------------------------ anciens objets (vraies entités)
