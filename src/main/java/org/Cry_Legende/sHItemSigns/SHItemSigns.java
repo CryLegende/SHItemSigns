@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHItemSigns;
 
+import org.Cry_Legende.socle.FichierConfig;
 import org.bukkit.Chunk;
 import org.bukkit.World;
 import org.bukkit.command.PluginCommand;
