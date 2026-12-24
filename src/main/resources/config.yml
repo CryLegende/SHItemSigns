@@ -9,7 +9,8 @@
 #   - Rayon de miel sur une face occupée : le panneau est ciré, plus personne n'y pose ni n'y reprend d'objet.
 #     Une hache retire la cire de n'importe quel panneau (et perd un point de solidité).
 #   - Panneau cassé, explosé, brûlé, décroché (bloc qui le tient retiré), poussé par un piston ou recouvert par
-#     un arbre qui pousse : ses objets tombent au sol, une seule fois.
+#     un arbre qui pousse : ses objets tombent au sol, une seule fois. Une charge de vent ne casse pas le panneau :
+#     ses objets y restent.
 #   - Panneau coupé par /cut (SHWorldEditJoueur) : ses objets vont à celui qui a coupé.
 #   - Panneau disparu sans être cassé (WorldEdit, plugin qui change le bloc...) : son objet disparaît avec lui.
 #

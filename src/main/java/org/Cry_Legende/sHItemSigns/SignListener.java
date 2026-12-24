@@ -5,6 +5,7 @@ import io.papermc.paper.event.packet.PlayerChunkLoadEvent;
 import io.papermc.paper.event.packet.PlayerChunkUnloadEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.ExplosionResult;
 import org.bukkit.Material;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
@@ -184,12 +185,21 @@ final class SignListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onExplode(EntityExplodeEvent event) {
-        dropSigns(event.blockList());
+        if (destroys(event.getExplosionResult())) {
+            dropSigns(event.blockList());
+        }
+    }
+
+    /** Une charge de vent passe par le même événement, mais ne fait qu'actionner les blocs : le panneau reste, son objet aussi. */
+    private static boolean destroys(ExplosionResult result) {
+        return result == ExplosionResult.DESTROY || result == ExplosionResult.DESTROY_WITH_DECAY;
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onExplode(BlockExplodeEvent event) {
-        dropSigns(event.blockList());
+        if (destroys(event.getExplosionResult())) {
+            dropSigns(event.blockList());
+        }
     }
 
     /** Un arbre ou un champignon géant qui pousse remplace les blocs de sa liste. */
