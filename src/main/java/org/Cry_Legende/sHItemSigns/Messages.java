@@ -12,8 +12,9 @@ record Messages(YamlConfiguration texts) {
 
     /** Envoie le message de la clé s'il existe. Chaque paire de {@code pairs} remplace un {nom} par sa valeur. */
     void send(CommandSender to, String key, String... pairs) {
-        String text = texts.getString(key, "");
-        if (text.isEmpty()) {
+        // getString(key) seul : avec une valeur de repli, Bukkit ne regarde plus le texte du jar
+        String text = texts.getString(key);
+        if (text == null || text.isEmpty()) {
             return;
         }
         for (int i = 0; i + 1 < pairs.length; i += 2) {
