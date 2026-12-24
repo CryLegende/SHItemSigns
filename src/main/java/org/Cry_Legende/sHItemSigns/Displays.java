@@ -309,26 +309,26 @@ final class Displays {
         if (packets == null) {
             return new Shown(id, uuid, item, null, null);
         }
-        Location at = new Location(world, face.x() + 0.5, face.y() + 0.5, face.z() + 0.5, item.yaw(), item.pitch());
-        ItemDisplay display = world.createEntity(at, ItemDisplay.class);
-        display.setItemStack(item.item());
-        display.setTransformation(item.transformation());
-        display.setDisplayWidth(BOX);
-        display.setDisplayHeight(BOX);
-        display.setViewRange(viewRange);
-        int entityId = id >= 0 ? id : display.getEntityId();
-        UUID entityUuid = uuid != null ? uuid : display.getUniqueId();
         try {
+            Location at = new Location(world, face.x() + 0.5, face.y() + 0.5, face.z() + 0.5, item.yaw(), item.pitch());
+            ItemDisplay display = world.createEntity(at, ItemDisplay.class);
+            display.setItemStack(item.item());
+            display.setTransformation(item.transformation());
+            display.setDisplayWidth(BOX);
+            display.setDisplayHeight(BOX);
+            display.setViewRange(viewRange);
+            int entityId = id >= 0 ? id : display.getEntityId();
+            UUID entityUuid = uuid != null ? uuid : display.getUniqueId();
             Object spawn = packets.spawn(display, entityId, entityUuid, at.getX(), at.getY(), at.getZ(), item.yaw(), item.pitch());
             return new Shown(entityId, entityUuid, item, spawn, packets.remove(entityId));
-        } catch (Throwable e) {
+        } catch (RuntimeException | LinkageError e) {
             // Éléments internes du serveur changés : cet objet reste dans son panneau sans être dessiné, rien ne casse
             if (!failureLogged) {
                 failureLogged = true;
                 plugin.getLogger().log(Level.WARNING, "Paquets d'un objet de panneau impossibles à construire : "
                         + "l'objet reste dans le panneau mais n'est pas dessiné", e);
             }
-            return new Shown(entityId, entityUuid, item, null, null);
+            return new Shown(id, uuid, item, null, null);
         }
     }
 

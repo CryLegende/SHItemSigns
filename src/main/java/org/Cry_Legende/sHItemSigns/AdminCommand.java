@@ -104,7 +104,7 @@ final class AdminCommand implements CommandExecutor, TabCompleter {
         int count = 0;
         for (Block sign : signs) {
             for (Side side : Side.values()) {
-                if (items.give(player, sign, side)) {
+                if (items.give(player, sign, side) == SignItems.Taken.TAKEN) {
                     count++;
                 }
             }

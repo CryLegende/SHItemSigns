@@ -124,9 +124,9 @@ final class SignListener implements Listener {
             plugin.messages().send(player, "trop-lourd", "max", String.valueOf(plugin.settings().maxItemKib));
             return;
         }
-        items.place(block, side, hand.asOne());
-        hand.subtract();
-        plugin.settings().placeSound.play(block.getWorld(), block.getLocation().add(0.5, 0.5, 0.5));
+        if (items.place(block, side, hand)) {
+            plugin.settings().placeSound.play(block.getWorld(), block.getLocation().add(0.5, 0.5, 0.5));
+        }
     }
 
     private void leftClick(PlayerInteractEvent event, Block block) {
@@ -151,8 +151,11 @@ final class SignListener implements Listener {
             plugin.messages().send(player, "protege");
             return;
         }
-        if (items.give(player, block, target)) {
-            plugin.settings().takeSound.play(block.getWorld(), block.getLocation().add(0.5, 0.5, 0.5));
+        switch (items.give(player, block, target)) {
+            case TAKEN -> plugin.settings().takeSound.play(block.getWorld(), block.getLocation().add(0.5, 0.5, 0.5));
+            case UNREADABLE -> plugin.messages().send(player, "illisible");
+            case NOTHING -> {
+            }
         }
     }
 
@@ -190,16 +193,16 @@ final class SignListener implements Listener {
         }
     }
 
-    /** Une charge de vent passe par le même événement, mais ne fait qu'actionner les blocs : le panneau reste, son objet aussi. */
-    private static boolean destroys(ExplosionResult result) {
-        return result == ExplosionResult.DESTROY || result == ExplosionResult.DESTROY_WITH_DECAY;
-    }
-
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onExplode(BlockExplodeEvent event) {
         if (destroys(event.getExplosionResult())) {
             dropSigns(event.blockList());
         }
+    }
+
+    /** Une charge de vent passe par le même événement, mais ne fait qu'actionner les blocs : le panneau reste, son objet aussi. */
+    private static boolean destroys(ExplosionResult result) {
+        return result == ExplosionResult.DESTROY || result == ExplosionResult.DESTROY_WITH_DECAY;
     }
 
     /** Un arbre ou un champignon géant qui pousse remplace les blocs de sa liste. */

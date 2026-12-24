@@ -204,32 +204,39 @@ final class SignItems {
 
     // ------------------------------------------------------------------ actions
 
-    /** Pose une copie de l'objet (un exemplaire) sur la face, vide. */
-    void place(Block block, Side side, ItemStack one) {
+    /**
+     * Pose un exemplaire de l'objet tenu en main sur la face, vide. Dans l'ordre : le panneau, la main, puis le dessin. Un dessin
+     * qui échoue ne peut donc pas laisser l'objet aux deux endroits.
+     */
+    boolean place(Block block, Side side, ItemStack hand) {
         if (!(block.getState(false) instanceof Sign sign)) {
-            return;
+            return false;
         }
         Location at = Layout.anchor(block, side);
-        SignItem item = new SignItem(one, Layout.transformation(Layout.shape(block.getType()), side, one.getType()),
+        SignItem item = new SignItem(hand.asOne(), Layout.transformation(Layout.shape(block.getType()), side, hand.getType()),
                 at.getYaw(), at.getPitch());
         store.set(sign, side, item);
+        hand.subtract();
         displays.put(block, side, item);
+        return true;
     }
 
-    /** Retire l'objet de la face et le met dans l'inventaire (le surplus tombe aux pieds du joueur). */
-    boolean give(Player player, Block block, Side side) {
-        if (!(block.getState(false) instanceof Sign sign)) {
-            return false;
+    /** Ce que donne une reprise. {@code UNREADABLE} : ce serveur ne sait pas lire l'objet, il reste dans le panneau. */
+    enum Taken { NOTHING, TAKEN, UNREADABLE }
+
+    /** Retire l'objet de la face et le met dans l'inventaire (le reste est posé sur le joueur, à son nom). */
+    Taken give(Player player, Block block, Side side) {
+        if (!(block.getState(false) instanceof Sign sign) || !store.has(sign, side)) {
+            return Taken.NOTHING;
         }
         SignItem item = store.get(sign, side);
-        if (!store.remove(sign, side)) {
-            return false;
+        if (item == null) {
+            return Taken.UNREADABLE;
         }
+        store.remove(sign, side);
+        give(player, item.stack());
         displays.remove(block, side);
-        if (item != null) {
-            give(player, item.stack());
-        }
-        return true;
+        return Taken.TAKEN;
     }
 
     /** Rend l'objet comme /give : si l'inventaire est plein, le reste est posé sur le joueur, à son nom. */
@@ -243,20 +250,21 @@ final class SignItems {
             return 0;
         }
         List<ItemStack> stacks = new ArrayList<>(2);
+        List<Side> emptied = new ArrayList<>(2);
         for (Side side : Side.values()) {
             SignItem item = store.get(sign, side);
             // Face vidée avant de lâcher : un second événement pour le même bloc ne trouve plus rien
             if (store.remove(sign, side)) {
-                displays.remove(block, side);
+                emptied.add(side);
                 if (item != null) {
                     stacks.add(item.stack());
                 }
             }
         }
-        Location center = block.getLocation().add(0.5, 0.5, 0.5);
         for (ItemStack stack : stacks) {
-            block.getWorld().dropItemNaturally(center, stack);
+            block.getWorld().dropItemNaturally(center(block), stack);
         }
+        emptied.forEach(side -> displays.remove(block, side));
         return stacks.size();
     }
 

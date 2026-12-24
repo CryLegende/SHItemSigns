@@ -10,6 +10,8 @@
 
 # Refus de poser ou de reprendre un objet (un refus de l'île ou de la région garde son propre message)
 protege: '&7&l« &c&lSH &8&l» &7Vous ne pouvez pas utiliser &cce panneau&7.'
+# Objet que ce serveur ne sait pas lire (fait par une version plus récente du jeu) : il reste dans le panneau
+illisible: '&7&l« &c&lSH &8&l» &7Cet objet &cne peut pas être repris &7pour l''instant, prévenez le staff.'
 trop-lourd: '&7&l« &c&lSH &8&l» &7Cet objet est &ctrop lourd &7pour un panneau (&c{max} Kio &7au plus).'
 
 # /shitemsigns
