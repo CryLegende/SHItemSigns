@@ -162,9 +162,15 @@ public final class SHItemSigns extends JavaPlugin {
 
         final String file;
 
-        ReloadException(String file, Throwable cause) {
-            super(cause.getMessage() == null ? cause.toString() : cause.getMessage().lines().findFirst().orElse(""), cause);
+        ReloadException(String file, Exception error) {
+            super(problem(error), error);
             this.file = file;
+        }
+
+        /** Le problème seul : l'erreur nomme aussi le fichier, déjà donné à part. */
+        private static String problem(Exception error) {
+            Throwable shown = error.getCause() instanceof InvalidConfigurationException ? error.getCause() : error;
+            return shown.getMessage() == null ? shown.toString() : shown.getMessage();
         }
     }
 }
