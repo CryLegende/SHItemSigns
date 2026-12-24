@@ -91,6 +91,8 @@ Java 25 et Maven :
 mvn clean package
 ```
 
+Le pom parent et les classes communes viennent de [SHSocle](https://github.com/CryLegende/SHSocle) : `mvn install` dans son dossier avant la première compilation.
+
 Le jar est généré dans `target/`. WorldGuard 7.0.20, SuperiorSkyblock2 et SHWorldEditJoueur 1.4 sont facultatifs.
 
 ---
