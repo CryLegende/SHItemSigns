@@ -37,6 +37,7 @@ final class AdminCommand implements CommandExecutor, TabCompleter {
                              @NotNull String[] args) {
         List<String> allowed = allowed(sender);
         if (allowed.isEmpty()) {
+            plugin.messages().send(sender, "no-permission");
             return true;
         }
         String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);

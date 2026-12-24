@@ -35,8 +35,6 @@ final class Layout {
 
     private static final AxisAngle4f NONE = new AxisAngle4f(0f, 0f, 0f, 0f);
     private static final Set<Material> SIGNS = EnumSet.noneOf(Material.class);
-    private static final Set<Material> HEADS = EnumSet.of(Material.PLAYER_HEAD, Material.CREEPER_HEAD,
-            Material.WITHER_SKELETON_SKULL, Material.SKELETON_SKULL, Material.ZOMBIE_HEAD, Material.PIGLIN_HEAD);
     /** Blocs dessinés à plat comme un objet (torche, pousse, rail...), le reste des blocs l'est en cube. */
     private static final Set<Material> FLAT_BLOCKS = EnumSet.noneOf(Material.class);
     private static final Map<Shape, Map<Kind, Transformation>> FRONT = new EnumMap<>(Shape.class);
@@ -146,7 +144,7 @@ final class Layout {
         if (item == Material.DRAGON_HEAD) {
             return Kind.DRAGON_HEAD;
         }
-        if (HEADS.contains(item)) {
+        if (MaterialTags.SKULLS.isTagged(item)) {
             return Kind.HEAD;
         }
         if (item == Material.DECORATED_POT || item == Material.LECTERN) {

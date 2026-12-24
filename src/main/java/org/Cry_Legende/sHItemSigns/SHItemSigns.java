@@ -1,13 +1,13 @@
 package org.Cry_Legende.sHItemSigns;
 
 import org.Cry_Legende.socle.FichierConfig;
+import org.Cry_Legende.socle.Socle;
 import org.bukkit.Chunk;
 import org.bukkit.World;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.ItemDisplay;
-import org.bukkit.permissions.Permission;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -31,34 +31,10 @@ public final class SHItemSigns extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        // Un premier chargement à chaud n'enregistre pas les permissions du plugin.yml : les nœuds manquants sont ajoutés
+        Socle.demarrer(this);
         PluginManager pm = getServer().getPluginManager();
-        for (Permission permission : getPluginMeta().getPermissions()) {
-            if (pm.getPermission(permission.getName()) == null) {
-                pm.addPermission(permission);
-            }
-        }
-        // Les deux plugins ensemble poseraient et lâcheraient chaque objet deux fois : SHItemSigns s'efface
-        if (pm.getPlugin("InteractiveSigns") != null) {
-            getLogger().severe("InteractiveSigns est encore installé : SHItemSigns ne démarre pas. Retirer "
-                    + "InteractiveSigns puis redémarrer (ses objets seront repris).");
-            pm.disablePlugin(this);
-            return;
-        }
-        YamlConfiguration config;
-        try {
-            config = FichierConfig.charger(this, "config.yml");
-        } catch (IOException | InvalidConfigurationException e) {
-            getLogger().warning("config.yml illisible, valeurs du jar utilisées : " + e.getMessage());
-            config = jarConfig();
-        }
-        settings = Settings.load(config);
-        try {
-            messages = Messages.load(this);
-        } catch (IOException | InvalidConfigurationException e) {
-            getLogger().warning("messages.yml illisible, textes du jar utilisés : " + e.getMessage());
-            messages = Messages.defaults(this);
-        }
+        settings = Settings.load(startupFile("config.yml"), getLogger());
+        messages = new Messages(startupFile("messages.yml"));
 
         RegionGuard regions = null;
         if (pm.isPluginEnabled("WorldGuard")) {
@@ -153,22 +129,27 @@ public final class SHItemSigns extends JavaPlugin {
         } catch (IOException | InvalidConfigurationException e) {
             throw new ReloadException("config.yml", e);
         }
-        Messages loaded;
+        YamlConfiguration texts;
         try {
-            loaded = Messages.load(this);
+            texts = FichierConfig.charger(this, "messages.yml");
         } catch (IOException | InvalidConfigurationException e) {
             throw new ReloadException("messages.yml", e);
         }
-        settings = Settings.load(config);
-        messages = loaded;
+        settings = Settings.load(config, getLogger());
+        messages = new Messages(texts);
         if (displays != null) {
             displays.setViewRange(settings.viewRange);
         }
     }
 
-    /** config.yml du jar, quand celui du serveur est illisible au démarrage. */
-    private YamlConfiguration jarConfig() {
-        try (InputStream in = getResource("config.yml")) {
+    /** Au démarrage : le fichier du serveur, ou celui du jar s'il est illisible (dit en console). */
+    private YamlConfiguration startupFile(String name) {
+        try {
+            return FichierConfig.charger(this, name);
+        } catch (IOException | InvalidConfigurationException e) {
+            getLogger().warning(name + " illisible, celui du jar est utilisé : " + e.getMessage());
+        }
+        try (InputStream in = getResource(name)) {
             return in == null ? new YamlConfiguration()
                     : YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8));
         } catch (IOException e) {

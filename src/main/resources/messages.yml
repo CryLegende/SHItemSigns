@@ -14,7 +14,8 @@ protege: '&7&l« &c&lSH &8&l» &7Vous ne pouvez pas utiliser &cce panneau&7.'
 illisible: '&7&l« &c&lSH &8&l» &7Cet objet &cne peut pas être repris &7pour l''instant, prévenez le staff.'
 trop-lourd: '&7&l« &c&lSH &8&l» &7Cet objet est &ctrop lourd &7pour un panneau (&c{max} Kio &7au plus).'
 
-# /shitemsigns
+# /shitemsigns, sans aucune permission
+no-permission: '&7&l« &f&lSH &8&l» &fCommande inconnue, essayez autre chose.'
 usage-admin: '&7&l« &e&lSH &8&l» &7Utilisation : &e/shitemsigns <{commands}>&7.'
 recharge: '&7&l« &a&lSH &8&l» &7Configuration &arechargée&7.'
 rechargement-echec: '&7&l« &c&lSH &8&l» &7Rechargement &cimpossible&7, &c{file} &7illisible : &c{error}&7. L''ancienne configuration reste active.'
