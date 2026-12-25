@@ -11,7 +11,7 @@
 #   - Panneau cassé, explosé, brûlé, décroché (bloc qui le tient retiré), poussé par un piston ou recouvert par
 #     un arbre qui pousse : ses objets tombent au sol, une seule fois. Une charge de vent ne casse pas le panneau :
 #     ses objets y restent.
-#   - Panneau coupé par /cut (SHWorldEditJoueur) : ses objets vont à celui qui a coupé.
+#   - Panneau enlevé au BuildStick (SHWorldEditJoueur) : ses objets vont à celui qui l'a enlevé.
 #   - Panneau disparu sans être cassé (WorldEdit, plugin qui change le bloc...) : son objet disparaît avec lui.
 #
 # L'objet est gardé dans les données du panneau, sauvegardées avec le chunk. Il est dessiné par un item_display

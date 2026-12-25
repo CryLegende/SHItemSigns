@@ -8,7 +8,7 @@ import org.bukkit.event.Listener;
 import java.util.List;
 
 /**
- * Panneaux coupés par /cut (SHWorldEditJoueur) : le bloc est déjà retiré, sans événement de casse. Les objets que
+ * Panneaux enlevés au BuildStick (SHWorldEditJoueur) : le bloc est déjà retiré, sans événement de casse. Les objets que
  * l'index connaissait pour lui disparaissent chez les joueurs et vont à celui qui a coupé, comme s'il avait cassé le
  * panneau. Enregistré seulement si SHWorldEditJoueur fournit l'événement.
  */

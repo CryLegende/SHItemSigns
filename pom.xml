@@ -82,7 +82,7 @@
             <groupId>com.bgsoftware</groupId>
             <artifactId>SuperiorSkyblockAPI</artifactId>
         </dependency>
-        <!-- SHWorldEditJoueur est facultatif : seule la classe CutListener s'en sert (/cut d'un panneau) -->
+        <!-- SHWorldEditJoueur est facultatif : seule la classe CutListener s'en sert (panneau enlevé au BuildStick) -->
         <dependency>
             <groupId>org.Cry_Legende</groupId>
             <artifactId>SHWorldEditJoueur</artifactId>

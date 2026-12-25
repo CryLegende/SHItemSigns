@@ -71,7 +71,7 @@ public final class SHItemSigns extends JavaPlugin {
                 cut = true;
             } catch (ClassNotFoundException | LinkageError e) {
                 getLogger().warning("SHWorldEditJoueur sans PlayerCutBlocksEvent (1.4 demandé) : l'objet d'un panneau "
-                        + "coupé par /cut est perdu.");
+                        + "enlevé au BuildStick est perdu.");
             }
         }
         PluginCommand command = getCommand("shitemsigns");
@@ -96,7 +96,7 @@ public final class SHItemSigns extends JavaPlugin {
         }
         this.displays = displays;
         getLogger().info("SHItemSigns prêt (île : " + (islands != null ? "oui" : "non") + ", régions : "
-                + (regions != null ? "oui" : "non") + ", /cut : " + (cut ? "oui" : "non") + ", objets dessinés : "
+                + (regions != null ? "oui" : "non") + ", BuildStick : " + (cut ? "oui" : "non") + ", objets dessinés : "
                 + (packets != null ? "oui" : "NON") + ", faces occupées des chunks chargés : " + displays.size()
                 + ", anciens objets rangés au démarrage : " + adopted + ").");
     }

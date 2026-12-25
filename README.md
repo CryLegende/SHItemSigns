@@ -25,7 +25,7 @@ Poser un objet sur un panneau, en 3D, et le reprendre d'un clic.
 
 Panneaux sur pied, muraux et suspendus (au plafond ou au mur), les deux faces. La face visée est celle que le jeu choisit pour écrire : le côté où se tient le joueur. Un panneau mural ne prend d'objet que devant ; un objet resté derrière (côté mur) se reprend depuis l'avant. Une face qui porte du texte ne prend pas d'objet, et accroupi le clic droit garde son effet normal.
 
-Quand le panneau est cassé (à la main, par une explosion, le feu, décroché parce que le bloc qui le tient est retiré ou tiré par un piston, recouvert par un arbre qui pousse), ses objets tombent au sol, une seule fois. Une charge de vent ne casse pas le panneau : ses objets y restent. Coupé par `/cut` (SHWorldEditJoueur), ses objets vont à celui qui coupe. Un panneau qui disparaît sans être cassé (WorldEdit, plugin qui change le bloc) emporte son objet avec ses données. Aucun objet ne peut rester en l'air sans panneau.
+Quand le panneau est cassé (à la main, par une explosion, le feu, décroché parce que le bloc qui le tient est retiré ou tiré par un piston, recouvert par un arbre qui pousse), ses objets tombent au sol, une seule fois. Une charge de vent ne casse pas le panneau : ses objets y restent. Enlevé au BuildStick (SHWorldEditJoueur), ses objets vont à celui qui l'enlève. Un panneau qui disparaît sans être cassé (WorldEdit, plugin qui change le bloc) emporte son objet avec ses données. Aucun objet ne peut rester en l'air sans panneau.
 
 Utilisé sur : **Opale**.
 

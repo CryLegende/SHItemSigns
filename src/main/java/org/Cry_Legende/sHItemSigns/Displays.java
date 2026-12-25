@@ -136,7 +136,7 @@ final class Displays {
     }
 
     /**
-     * Le bloc a déjà disparu sans que son panneau ait pu être lu (/cut) : objets de ses deux faces tels que l'index les
+     * Le bloc a déjà disparu sans que son panneau ait pu être lu (BuildStick) : objets de ses deux faces tels que l'index les
      * connaît, retirés de l'index et de chez ceux qui ont le chunk.
      */
     List<SignItem> removeAll(World world, int x, int y, int z) {
