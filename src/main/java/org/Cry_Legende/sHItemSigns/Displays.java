@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHItemSigns;
 
+import org.Cry_Legende.socle.Murs;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
@@ -30,6 +31,8 @@ import java.util.logging.Level;
  * Chaque face garde le même numéro d'entité tant que son chunk reste chargé : un renvoi remplace l'objet chez le
  * joueur au lieu d'en ajouter un. Les écouteurs tournent sur plusieurs threads à la fois : chaque chunk a son verrou,
  * pris pour toute lecture ou écriture de ses faces et pour l'envoi qui va avec.
+ * <p>
+ * Derrière un mur, l'objet reste chez le joueur sans être dessiné ; le serveur le dit en avance sur ses pas ({@link Murs}).
  */
 final class Displays {
 
@@ -82,13 +85,73 @@ final class Displays {
     /** Null quand le serveur n'a pas ce qu'il faut : rien n'est dessiné, les objets restent dans les panneaux. */
     private final Packets packets;
     private final Map<UUID, Map<Long, ChunkFaces>> worlds = new ConcurrentHashMap<>();
+    private final Murs walls;
     private volatile float viewRange;
+    /** Ce qui arrête le dessin d'un objet, et ce qui le reprend ; faits au premier objet caché, refaits avec la distance. */
+    private volatile Ranges ranges;
     private volatile boolean failureLogged;
+
+    private record Ranges(List<?> none, List<?> normal) {
+    }
 
     Displays(Plugin plugin, Packets packets, float viewRange) {
         this.plugin = plugin;
         this.packets = packets;
+        this.walls = new Murs(plugin);
         this.viewRange = viewRange;
+    }
+
+    /** Chaque tick : les objets qu'un mur vient de cacher à un joueur, et ceux qu'il va revoir. */
+    void tick() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            int[] changed = walls.changements(player);
+            if (changed.length == 0) {
+                continue;
+            }
+            List<Object> all = new ArrayList<>(changed.length);
+            for (int id : changed) {
+                all.add(packets.data(id, walls.cache(player, id) ? ranges(player).none() : ranges(player).normal()));
+            }
+            send(player, packets.together(all));
+        }
+    }
+
+    private Ranges ranges(Player player) {
+        Ranges known = ranges;
+        if (known == null) {
+            ItemDisplay model = player.getWorld().createEntity(player.getLocation(), ItemDisplay.class);
+            ranges = known = new Ranges(packets.range(model, 0), packets.range(model, viewRange));
+        }
+        return known;
+    }
+
+    void quit(Player player) {
+        walls.oublier(player.getUniqueId());
+    }
+
+    /** L'objet de cette face apparaît chez ce joueur. */
+    private void appear(Player player, Face face, Shown shown) {
+        if (shown.spawn != null) {
+            send(player, shown.spawn);
+            walls.poser(player, shown.id, face.x(), face.y(), face.z(), face.x() + 1, face.y() + 1, face.z() + 1);
+        }
+    }
+
+    private void appear(ChunkFaces faces, Face face, Shown shown) {
+        for (Player player : viewers(faces.world, faces.chunkX, faces.chunkZ)) {
+            appear(player, face, shown);
+        }
+    }
+
+    private void vanish(Player player, Shown shown) {
+        send(player, shown.remove);
+        walls.retirer(player, shown.id);
+    }
+
+    private void vanish(ChunkFaces faces, Shown shown) {
+        for (Player player : viewers(faces.world, faces.chunkX, faces.chunkZ)) {
+            vanish(player, shown);
+        }
     }
 
     private static long chunkKey(int chunkX, int chunkZ) {
@@ -115,9 +178,9 @@ final class Displays {
         synchronized (chunk) {
             Shown old = chunk.faces.put(Face.of(block, side), shown);
             if (old != null) {
-                sendToViewers(chunk, old.remove);
+                vanish(chunk, old);
             }
-            sendToViewers(chunk, shown.spawn);
+            appear(chunk, Face.of(block, side), shown);
         }
     }
 
@@ -130,7 +193,7 @@ final class Displays {
         synchronized (chunk) {
             Shown old = chunk.faces.remove(Face.of(block, side));
             if (old != null) {
-                sendToViewers(chunk, old.remove);
+                vanish(chunk, old);
             }
         }
     }
@@ -149,7 +212,7 @@ final class Displays {
             for (Side side : Side.values()) {
                 Shown old = chunk.faces.remove(new Face(x, y, z, side));
                 if (old != null) {
-                    sendToViewers(chunk, old.remove);
+                    vanish(chunk, old);
                     items.add(old.item);
                 }
             }
@@ -187,7 +250,7 @@ final class Displays {
             for (int i = 0; i < built.size(); i++) {
                 Shown shown = built.get(i);
                 if (faces.faces.putIfAbsent(missing.get(i).getKey(), shown) == null) {
-                    sendToViewers(faces, shown.spawn);
+                    appear(faces, missing.get(i).getKey(), shown);
                 }
             }
         }
@@ -205,7 +268,7 @@ final class Displays {
         }
         synchronized (faces) {
             for (Shown shown : faces.faces.values()) {
-                sendToViewers(faces, shown.remove);
+                vanish(faces, shown);
             }
             faces.faces.clear();
         }
@@ -229,10 +292,10 @@ final class Displays {
                 Map.Entry<Face, Shown> entry = it.next();
                 Face face = entry.getKey();
                 if (Layout.isSign(faces.world.getBlockAt(face.x(), face.y(), face.z()).getType())) {
-                    send(player, entry.getValue().spawn);
+                    appear(player, face, entry.getValue());
                 } else {
                     it.remove();
-                    sendToViewers(faces, entry.getValue().remove);
+                    vanish(faces, entry.getValue());
                 }
             }
         }
@@ -246,7 +309,7 @@ final class Displays {
         }
         synchronized (faces) {
             for (Shown shown : faces.faces.values()) {
-                send(player, shown.remove);
+                vanish(player, shown);
             }
         }
     }
@@ -257,7 +320,7 @@ final class Displays {
             for (ChunkFaces faces : chunks.values()) {
                 synchronized (faces) {
                     for (Shown shown : faces.faces.values()) {
-                        sendToViewers(faces, shown.remove);
+                        vanish(faces, shown);
                     }
                 }
             }
@@ -271,6 +334,7 @@ final class Displays {
             return;
         }
         viewRange = range;
+        ranges = null;
         for (Map<Long, ChunkFaces> chunks : worlds.values()) {
             for (ChunkFaces faces : chunks.values()) {
                 synchronized (faces) {
@@ -278,7 +342,7 @@ final class Displays {
                         Shown old = entry.getValue();
                         Shown shown = build(faces.world, entry.getKey(), old.item, old.id, old.uuid);
                         entry.setValue(shown);
-                        sendToViewers(faces, shown.spawn);
+                        appear(faces, entry.getKey(), shown);
                     }
                 }
             }
@@ -329,15 +393,6 @@ final class Displays {
                         + "l'objet reste dans le panneau mais n'est pas dessiné", e);
             }
             return new Shown(id, uuid, item, null, null);
-        }
-    }
-
-    private void sendToViewers(ChunkFaces faces, Object packet) {
-        if (packet == null) {
-            return;
-        }
-        for (Player player : viewers(faces.world, faces.chunkX, faces.chunkZ)) {
-            send(player, packet);
         }
     }
 

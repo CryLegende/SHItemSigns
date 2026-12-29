@@ -1,6 +1,7 @@
 package org.Cry_Legende.sHItemSigns;
 
 import org.Cry_Legende.socle.PontServeur;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 
@@ -29,6 +30,21 @@ final class Packets {
         Object add = server.apparition(server.type(handle), id, uuid, x, y, z, pitch, yaw, 0, 0.0);
         Object data = server.donnees(id, server.valeurs(handle));
         return data == null ? add : server.lot(List.of(add, data));
+    }
+
+    /** Ce qui fait dessiner une entité jusqu'à cette portée (0 : plus du tout), pour {@link #data}. */
+    List<?> range(Display model, float range) {
+        return server.portee(model, range);
+    }
+
+    /** Ces données pour l'entité déjà montrée sous ce numéro. */
+    Object data(int id, List<?> values) {
+        return server.donnees(id, values);
+    }
+
+    /** Plusieurs paquets que le client applique dans la même image. */
+    Object together(List<Object> packets) {
+        return server.lot(packets);
     }
 
     /** Retrait chez le client. */

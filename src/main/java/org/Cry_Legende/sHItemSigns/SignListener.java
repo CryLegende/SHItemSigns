@@ -29,6 +29,7 @@ import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.ChunkUnloadEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
@@ -288,5 +289,10 @@ final class SignListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerChunkUnload(PlayerChunkUnloadEvent event) {
         displays.hide(event.getPlayer(), event.getChunk());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onQuit(PlayerQuitEvent event) {
+        displays.quit(event.getPlayer());
     }
 }

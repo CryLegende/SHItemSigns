@@ -95,6 +95,7 @@ public final class SHItemSigns extends JavaPlugin {
             }
         }
         this.displays = displays;
+        getServer().getScheduler().runTaskTimer(this, displays::tick, 1L, 1L);
         getLogger().info("SHItemSigns prêt (île : " + (islands != null ? "oui" : "non") + ", régions : "
                 + (regions != null ? "oui" : "non") + ", BuildStick : " + (cut ? "oui" : "non") + ", objets dessinés : "
                 + (packets != null ? "oui" : "NON") + ", faces occupées des chunks chargés : " + displays.size()
